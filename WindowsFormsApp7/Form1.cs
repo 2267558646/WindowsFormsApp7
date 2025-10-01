@@ -30,9 +30,9 @@ namespace WindowsFormsApp7
                     throw new Exception("无效的XYZ文件头");
                 }
 
-                // 从文件头解析宽度和高度（假设宽度和高度分别占2字节，且为大端字节序）
-                int width = (xyzData[5] << 8) | xyzData[4];
-                int height = (xyzData[7] << 8) | xyzData[6];
+                // 从文件头解析宽度和高度（小端序）
+                int width = (xyzData[5] << 8) | xyzData[4]; // 第4和第5字节为宽度
+                int height = (xyzData[7] << 8) | xyzData[6]; // 第6和第7字节为高度
 
                 // 验证宽度和高度的合理性
                 if (width <= 0 || height <= 0)
@@ -86,9 +86,9 @@ namespace WindowsFormsApp7
                 {
                     if (pixelIndex + 2 < pixelData.Length)
                     {
-                        rgbValues[(y * bmpData.Stride) + (x * 3)] = pixelData[pixelIndex + 2]; // B
+                        rgbValues[(y * bmpData.Stride) + (x * 3)] = pixelData[pixelIndex]; // R
                         rgbValues[(y * bmpData.Stride) + (x * 3) + 1] = pixelData[pixelIndex + 1]; // G
-                        rgbValues[(y * bmpData.Stride) + (x * 3) + 2] = pixelData[pixelIndex]; // R
+                        rgbValues[(y * bmpData.Stride) + (x * 3) + 2] = pixelData[pixelIndex + 2]; // B
                         pixelIndex += 3;
                     }
                 }
@@ -98,6 +98,11 @@ namespace WindowsFormsApp7
             bitmap.UnlockBits(bmpData);
 
             return bitmap;
+        }
+
+        private void Form1_Load(object sender, EventArgs e)
+        {
+
         }
     }
 }
