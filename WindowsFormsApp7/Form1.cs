@@ -17,9 +17,8 @@ namespace WindowsFormsApp7
 
         private void ConvertButton_Click(object sender, EventArgs e)
         {
-            string inputFilePath = "E:\\废都物语\\废都物语游戏\\ruina121\\Ruina121\\game\\Monster\\95ダイモン.xyz"; // 输入文件路径
-            string outputFilePath = "E:\\废都物语\\废都物语游戏\\ruina121\\Ruina121\\game\\Monster\\95ダイモン.png"; // 输出图片路径
-
+            string inputFilePath = "E:\\废都物语\\废都物语游戏\\ruina121\\Ruina121\\game\\Monster\\95影.xyz"; // 输入文件路径
+            string outputFilePath = "E:\\废都物语\\废都物语游戏\\ruina121\\Ruina121\\game\\Monster\\95影.png"; // 输出图片路径
             try
             {
                 // 读取文件数据
@@ -33,6 +32,15 @@ namespace WindowsFormsApp7
 
                 // 解压缩数据
                 byte[] decompressedData = DecompressZlib(fileData, 10); // 假设跳过文件头 10 字节
+
+                // 打印解压后的数据到控制台
+                Console.WriteLine("解压后的数据:");
+                for (int i = 0; i < decompressedData.Length; i++)
+                {
+                    Console.Write($"{decompressedData[i]:X2} "); // 打印为两位十六进制格式
+                    if ((i + 1) % 16 == 0) Console.WriteLine(); // 每 16 个字节换行
+                }
+                Console.WriteLine();
 
                 // 读取调色板
                 List<Color> palette = ReadPalette(decompressedData, out int pixelDataOffset);
@@ -83,7 +91,7 @@ namespace WindowsFormsApp7
             int zeroCount = 0;
             int lastNonZeroIndex = -1; // 记录最后一个非零颜色的位置
 
-            for (int i = 0; i < data.Length - 2; i += 3)
+            for (int i = 0; i < data.Length - 2; i += 3) // 每个颜色占 3 个字节
             {
                 // 检查是否连续出现三次 00
                 if (data[i] == 0x00 && data[i + 1] == 0x00 && data[i + 2] == 0x00)
@@ -92,7 +100,7 @@ namespace WindowsFormsApp7
                     if (zeroCount >= 3)
                     {
                         // 调色板结束位置为最后一个非零颜色的位置
-                        pixelDataOffset = lastNonZeroIndex; // 像素数据从调色板结束后开始
+                        pixelDataOffset = lastNonZeroIndex + 3; // 像素数据从调色板结束后开始
                         Console.WriteLine($"调色板结束位置: {pixelDataOffset}");
                         break;
                     }
@@ -106,10 +114,11 @@ namespace WindowsFormsApp7
                     int r = data[i];
                     int g = data[i + 1];
                     int b = data[i + 2];
-                    palette.Add(Color.FromArgb(r, g, b));
+                    palette.Add(Color.FromArgb(r, g, b)); // 不包含 Alpha 值
                 }
             }
 
+            Console.WriteLine($"调色板大小: {palette.Count}");
             return palette;
         }
 
