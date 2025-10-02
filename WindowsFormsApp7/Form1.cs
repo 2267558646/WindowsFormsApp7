@@ -1,9 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Imaging;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace WindowsFormsApp7
@@ -17,8 +19,8 @@ namespace WindowsFormsApp7
 
         private void ConvertButton_Click(object sender, EventArgs e)
         {
-            string inputFilePath = "E:\\废都物语\\废都物语游戏\\ruina121\\Ruina121\\game\\Monster\\95風の精.xyz"; // 输入文件路径
-            string outputFilePath = "E:\\废都物语\\废都物语游戏\\ruina121\\Ruina121\\game\\Monster\\95風の精.png"; // 输出图片路径
+            string inputFilePath = "E:\\废都物语\\废都物语游戏\\ruina121\\Ruina121\\game\\Monster\\95幽霊.xyz"; // 输入文件路径
+            string outputFilePath = "E:\\废都物语\\废都物语游戏\\ruina121\\Ruina121\\game\\Monster\\95幽霊.png"; // 输出图片路径
             try
             {
                 // 读取文件数据
@@ -61,6 +63,8 @@ namespace WindowsFormsApp7
                 // 根据调色板和像素数据绘制图片
                 Bitmap bitmap = RenderImage(palette, pixelData, width, height);
 
+                // 图片错位修复
+                bitmap = FixBitmap(bitmap);
 
                 // 保存图片到指定路径
                 bitmap.Save(outputFilePath, System.Drawing.Imaging.ImageFormat.Png);
@@ -286,5 +290,78 @@ namespace WindowsFormsApp7
         {
 
         }
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern void CopyMemory(IntPtr Destination, IntPtr Source, uint Length);
+        private Bitmap FixBitmap(Bitmap sourceBitmap)
+        {
+            int width = sourceBitmap.Width;
+            int height = sourceBitmap.Height;
+
+            // 计算每一列像素的相关性
+            float[] columnCorrelations = new float[width];
+            for (int x = 0; x < width; x++)
+            {
+                columnCorrelations[x] = CalculateColumnCorrelation(sourceBitmap, x);
+            }
+
+            // 找到相关性最小的列
+            int minCorrelationIndex = Array.IndexOf(columnCorrelations, columnCorrelations.Min());
+
+            // 创建新的 Bitmap 对象
+            Bitmap fixedBitmap = new Bitmap(width, height, sourceBitmap.PixelFormat);
+
+            // 使用 Graphics 对象绘制新的 Bitmap
+            using (Graphics g = Graphics.FromImage(fixedBitmap))
+            {
+                // 绘制从最小相关性列到图像右侧的像素
+                g.DrawImage(sourceBitmap,
+                    new Rectangle(0, 0, width - minCorrelationIndex, height),
+                    new Rectangle(minCorrelationIndex, 0, width - minCorrelationIndex, height),
+                    GraphicsUnit.Pixel);
+
+                // 绘制从图像左侧到最小相关性列的像素
+                g.DrawImage(sourceBitmap,
+                    new Rectangle(width - minCorrelationIndex, 0, minCorrelationIndex, height),
+                    new Rectangle(0, 0, minCorrelationIndex, height),
+                    GraphicsUnit.Pixel);
+            }
+
+            return fixedBitmap;
+        }
+
+        // 计算列像素的相关性
+        private float CalculateColumnCorrelation(Bitmap bitmap, int x)
+        {
+            float correlation = 0;
+            int height = bitmap.Height;
+
+            // 确保 x 在有效范围内
+            if (x <= 0 || x >= bitmap.Width - 1)
+            {
+                return float.MaxValue; // 边界列不计算相关性
+            }
+
+            // 计算当前列与其左右相邻列的颜色差异
+            for (int y = 0; y < height; y++)
+            {
+                Color leftColor = bitmap.GetPixel(x - 1, y);
+                Color rightColor = bitmap.GetPixel(x + 1, y);
+                Color currentColor = bitmap.GetPixel(x, y);
+
+                // 计算颜色差异的绝对值
+                float diffLeft = Math.Abs(leftColor.R - currentColor.R) +
+                                 Math.Abs(leftColor.G - currentColor.G) +
+                                 Math.Abs(leftColor.B - currentColor.B);
+
+                float diffRight = Math.Abs(rightColor.R - currentColor.R) +
+                                  Math.Abs(rightColor.G - currentColor.G) +
+                                  Math.Abs(rightColor.B - currentColor.B);
+
+                correlation += diffLeft + diffRight;
+            }
+
+            return correlation;
+        }
     }
+
 }
