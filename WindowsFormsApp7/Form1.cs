@@ -19,8 +19,8 @@ namespace WindowsFormsApp7
 
         private void ConvertButton_Click(object sender, EventArgs e)
         {
-            string inputFilePath = "E:\\废都物语\\废都物语游戏\\ruina121\\Ruina121\\game\\Monster\\95幽霊.xyz"; // 输入文件路径
-            string outputFilePath = "E:\\废都物语\\废都物语游戏\\ruina121\\Ruina121\\game\\Monster\\95幽霊.png"; // 输出图片路径
+            string inputFilePath = "E:\\废都物语\\废都物语游戏\\ruina121\\Ruina121\\game\\Backdrop\\戦闘背景・ラスバト1.xyz"; // 输入文件路径
+            string outputFilePath = "E:\\废都物语\\废都物语游戏\\ruina121\\Ruina121\\game\\Backdrop\\戦闘背景・ラスバト1.png"; // 输出图片路径
             try
             {
                 // 读取文件数据
@@ -39,8 +39,10 @@ namespace WindowsFormsApp7
                 Console.WriteLine("解压后的数据:");
                 Console.WriteLine(BitConverter.ToString(decompressedData));
 
+                PaletteAnalyzer paletteAnalyzer = new PaletteAnalyzer();
+
                 // 读取调色板
-                List<Color> palette = ExtractPalette(decompressedData, out int pixelDataOffset);
+                List<Color> palette =paletteAnalyzer. AnalyzePalette(decompressedData , out int pixelDataOffset);
 
                 // 拼接调色板第一个字节之前的左右字节到解压数据末尾
                 byte[] modifiedData = AppendPaletteBytes(decompressedData, palette);
@@ -54,8 +56,6 @@ namespace WindowsFormsApp7
                 {
                     Console.WriteLine($"R: {color.R}, G: {color.G}, B: {color.B}");
                 }
-
-                //打印解压后的数据到控制台
 
                 // 读取像素数据
                 byte[] pixelData = ReadPixelData(modifiedData, pixelDataOffset, width * height);
@@ -94,91 +94,6 @@ namespace WindowsFormsApp7
                 deflateStream.CopyTo(outputStream);
                 return outputStream.ToArray();
             }
-        }
-
-        private List<Color> ExtractPalette(byte[] data, out int pixelDataOffset)
-        {
-            var palette = new List<Color>(); // 用于存储调色板
-            pixelDataOffset = 0;
-            int colorSize = 3; // 假设调色板是 RGB 格式，每组 3 字节
-
-            int currentOffset = 0; // 当前检索的偏移量
-            int startOffset = -1; // 调色板开始字节的索引
-            int endOffset = -1;   // 调色板结束字节的索引
-            int nonZeroCount = 0; // 连续非零字节计数
-            int zeroCount = 0;    // 连续零字节计数
-
-            // 遍历数据以确定调色板的开始和结束
-            while (currentOffset < data.Length)
-            {
-                byte currentByte = data[currentOffset];
-
-                if (currentByte != 0x00)
-                {
-                    nonZeroCount++;
-                    zeroCount = 0; // 重置零计数
-
-                    // 如果连续 9 个字节不为零，记录调色板开始
-                    if (nonZeroCount == 9 && startOffset == -1)
-                    {
-                        startOffset = currentOffset - 8; // 第一个不为零的字节
-                    }
-                }
-                else
-                {
-                    zeroCount++;
-                    nonZeroCount = 0; // 重置非零计数
-
-                    // 如果连续 9 个字节为零，记录调色板结束
-                    if (zeroCount == 9 && startOffset != -1)
-                    {
-                        endOffset = currentOffset - 9; // 最后一个不为零的字节
-                        break; // 找到调色板结束，退出循环
-                    }
-                }
-
-                currentOffset++;
-            }
-
-            // 如果未找到调色板的开始或结束，返回空调色板
-            if (startOffset == -1 || endOffset == -1)
-            {
-                Console.WriteLine("未找到有效的调色板数据");
-                return palette;
-            }
-
-            // 统计调色板字节数量
-            int paletteByteCount = endOffset - startOffset + 1;
-
-            // 根据调色板字节数量调整索引
-            if (paletteByteCount % 3 == 2)
-            {
-                startOffset--; // 调色板第一个数据索引减一
-            }
-            else if (paletteByteCount % 3 == 1)
-            {
-                startOffset--; // 调色板第一个数据索引减一
-                endOffset++;   // 调色板最后一个数据索引加一
-            }
-
-            // 确保索引在有效范围内
-            startOffset = Math.Max(0, startOffset);
-            endOffset = Math.Min(data.Length - 1, endOffset);
-
-            // 按 RGB 组装颜色
-            for (int i = startOffset; i + 2 <= endOffset; i += colorSize)
-            {
-                byte r = data[i];
-                byte g = data[i + 1];
-                byte b = data[i + 2];
-                palette.Add(Color.FromArgb(r, g, b));
-            }
-
-            // 更新像素数据的偏移量
-            pixelDataOffset = endOffset + 1;
-
-            Console.WriteLine($"调色板起始索引: {startOffset}, 结束索引: {endOffset}, 调色板大小: {palette.Count}");
-            return palette;
         }
 
         private byte[] ReadPixelData(byte[] data, int offset, int length)
@@ -364,4 +279,127 @@ namespace WindowsFormsApp7
         }
     }
 
+    public class PaletteAnalyzer
+    {
+        public List<Color> AnalyzePalette(byte[] decompressedData, out int pixelDataOffset)
+        {
+            pixelDataOffset = -1; // 初始化 pixelDataOffset
+
+            // 1. 剔除重复出现两次以上的数据
+            var uniqueData = new Dictionary<int, byte>();
+            var valueCounts = new Dictionary<byte, int>();
+
+            for (int i = 0; i < decompressedData.Length; i++)
+            {
+                byte value = decompressedData[i];
+                if (!valueCounts.ContainsKey(value))
+                {
+                    valueCounts[value] = 0;
+                }
+                valueCounts[value]++;
+            }
+
+            for (int i = 0; i < decompressedData.Length; i++)
+            {
+                byte value = decompressedData[i];
+                if (valueCounts[value] < 2)
+                {
+                    uniqueData[i] = value;
+                }
+            }
+
+            // 2. 提取连续的键
+            var allPaletteSets = new List<List<byte>>();
+            List<int> currentSequence = new List<int>();
+
+            // 先将字典中的值按照键的大小从小到大进行排序
+            foreach (var kvp in uniqueData.OrderBy(kvp => kvp.Key))
+            {
+                int key = kvp.Key;
+                if (currentSequence.Count == 0 || key == currentSequence.Last() + 1)
+                {
+                    currentSequence.Add(key);
+                }
+                else
+                {
+                    if (currentSequence.Count > 0)
+                    {
+                        allPaletteSets.Add(currentSequence.Select(k => uniqueData[k]).ToList());
+                    }
+                    currentSequence = new List<int> { key };
+                }
+            }
+
+            // 处理最后一个序列
+            if (currentSequence.Count > 0)
+            {
+                allPaletteSets.Add(currentSequence.Select(k => uniqueData[k]).ToList());
+            }
+
+            // 3. 找到最长的集合
+            var paletteSet = allPaletteSets.OrderByDescending(s => s.Count).FirstOrDefault();
+
+            // 4. 确定调色板开始和结束位置
+            int paletteStartIndex = -1;
+            int paletteEndIndex = -1;
+
+            // 查找调色板开始位置
+            for (int i = 0; i <= decompressedData.Length - 9; i++)
+            {
+                HashSet<byte> uniqueBytes = new HashSet<byte>(decompressedData.Skip(i).Take(9));
+                if (uniqueBytes.Count >= 3)
+                {
+                    paletteStartIndex = i;
+                    break;
+                }
+            }
+
+            // 查找调色板结束位置
+            for (int i = paletteStartIndex != -1 ? paletteStartIndex : 0; i <= decompressedData.Length - 6; i++)
+            {
+                HashSet<byte> uniqueBytes6 = new HashSet<byte>(decompressedData.Skip(i).Take(6));
+                if (uniqueBytes6.Count < 3)
+                {
+                    paletteEndIndex = i;
+                    pixelDataOffset = i + 6;
+                    break;
+                }
+
+                if (i <= decompressedData.Length - 9)
+                {
+                    HashSet<byte> uniqueBytes9 = new HashSet<byte>(decompressedData.Skip(i).Take(9));
+                    if (uniqueBytes9.Count < 3)
+                    {
+                        paletteEndIndex = i;
+                        pixelDataOffset = i + 9;
+                        break;
+                    }
+                }
+            }
+
+            // 5. 提取调色板数据
+            List<Color> palette = new List<Color>();
+            if (paletteStartIndex != -1 && paletteEndIndex != -1)
+            {
+                for (int i = paletteStartIndex; i < paletteEndIndex; i += 3)
+                {
+                    if (i + 2 < decompressedData.Length)
+                    {
+                        byte r = decompressedData[i];
+                        byte g = decompressedData[i + 1];
+                        byte b = decompressedData[i + 2];
+                        palette.Add(Color.FromArgb(r, g, b));
+                    }
+                }
+            }
+
+            return palette;
+        }
+    }
+
+    public class PaletteAnalysisResult
+    {
+        public List<Color> Palette { get; set; }
+        public int PixelDataOffset { get; set; }
+    }
 }
