@@ -200,11 +200,6 @@ namespace WindowsFormsApp7
 
             return modifiedData;
         }
-
-        private void Form1_Load(object sender, EventArgs e)
-        {
-
-        }
         [DllImport("kernel32.dll", SetLastError = true)]
         static extern void CopyMemory(IntPtr Destination, IntPtr Source, uint Length);
         private Bitmap FixBitmap(Bitmap sourceBitmap)
@@ -279,6 +274,11 @@ namespace WindowsFormsApp7
         }
 
         private void label1_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void Form1_Load(object sender, EventArgs e)
         {
 
         }
